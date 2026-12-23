@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7zStfBJsjCLMpkmMMtxxXyRqkoDwfVJRkDe+CL2nEtY='; style-src 'sha256-bjosVAuF2sazFqHi6xkkFBpLfNxQK9u4WL/69Immh2M='; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Bouquet ASCII</title>
+<meta name="description" content="Un bouquet di gigli fatto di caratteri colorati che cresce, sboccia e ondeggia su sfondo nero.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Bouquet ASCII">
+<meta property="og:description" content="Un bouquet di gigli fatto di caratteri colorati che cresce, sboccia e ondeggia su sfondo nero.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://itissoi.github.io/tisso-ascii-bouquet-web/">
+<meta property="og:image" content="https://itissoi.github.io/tisso-ascii-bouquet-web/anteprima.png">
+<link rel="icon" type="image/png" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { color: #f2efe6; font: 14px/1.4 ui-monospace, Consolas, Menlo, monospace; user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#presa { position: fixed; inset: 0 0 50% 0; }
+.app #presa { app-region: drag; -webkit-app-region: drag; }
+#comandi { position: fixed; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 6px;
+  opacity: 0; transition: opacity .2s; app-region: no-drag; -webkit-app-region: no-drag; }
+body:hover #comandi, #comandi:focus-within, .tocco #comandi { opacity: 1; }
+button { font: inherit; color: inherit; background: #17181aee; border: 1px solid #3a3d3a; border-radius: 10px;
+  min-width: 44px; height: 44px; padding: 0 12px; cursor: pointer; display: grid; place-items: center; }
+button:hover { background: #2a2d2a; }
+button:focus-visible { outline: 2px solid #a5e07a; outline-offset: 2px; }
+button[aria-pressed="true"] { color: #0a0f08; background: #a5e07a; border-color: #a5e07a; }
+button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+#avviso { position: fixed; left: 12px; right: 12px; top: 12px; display: grid; justify-items: center; gap: 8px; text-align: center; app-region: no-drag; -webkit-app-region: no-drag; }
+#avviso p { margin: 0; padding: 8px 12px; border-radius: 10px; background: #17181aee; }
+@media (prefers-reduced-motion: reduce) { #comandi { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="tela" role="img" aria-label="Bouquet di fiori in caratteri ASCII"></canvas>
+<div id="presa"></div>
+<div id="avviso" hidden><p id="testo" role="status"></p><button id="azione" type="button"></button></div>
+<div id="comandi">
+  <button id="rivedi" type="button" title="Rivedi la crescita" aria-label="Rivedi la crescita"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
+  <button id="prossimo" type="button" title="Immagine successiva" aria-label="Immagine successiva" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="sopra" type="button" title="Tieni in primo piano" aria-label="Tieni in primo piano" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg></button>
+  <button id="nascondi" type="button" title="Nascondi la finestra" aria-label="Nascondi la finestra" hidden><svg viewBox="0 0 24 24"><path d="M5 18h14"/></svg></button>
+</div>
+<script src="engine.js"></script>
+<script src="soggetti.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const CRESCITA = 5200;          // ms per sbocciare
+  const PAUSA = 5 * 60 * 1000;    // poi ricresce, o passa all'immagine successiva
+  const ricorda = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* senza memoria funziona lo stesso */ } },
+  };
+  const fermo = matchMedia("(prefers-reduced-motion: reduce)");
+  const motore = new Ascii.Motore($("tela"));
+  let soggetti = [], quale = 0, inizio = 0, ultimo = 0, forza = true;
+
+  const misura = () => {
+    if (!innerWidth || !innerHeight) return;
+    motore.misura(innerWidth, innerHeight, Math.min(3, devicePixelRatio || 1));
+    forza = true;
+  };
+  const riparti = () => { inizio = performance.now(); forza = true; };
+  const mostra = (i) => {
+    quale = (i + soggetti.length) % soggetti.length;
+    ricorda.set("soggetto", soggetti[quale].id);
+    $("tela").setAttribute("aria-label", soggetti[quale].nome + " in caratteri ASCII");
+    riparti();
+  };
+
+  const passo = (ora) => {
+    requestAnimationFrame(passo);
+    const s = soggetti[quale];
+    if (!s) return;
+    if (fermo.matches) {
+      if (forza) { motore.disegna(s, 1, 0); forza = false; }
+      return;
+    }
+    const eta = ora - inizio;
+    // Veloce mentre cresce, più lento quando ondeggia: consuma meno batteria.
+    const attesa = eta < CRESCITA ? 30 : 80;
+    if (!forza && ora - ultimo < attesa) return;
+    if (eta > PAUSA) return mostra(quale + 1);
+    ultimo = ora; forza = false;
+    motore.disegna(s, Math.max(0, Math.min(1, eta / CRESCITA)), ora / 1000);
+  };
+
+  $("rivedi").onclick = riparti;
+  $("prossimo").onclick = () => mostra(quale + 1);
+  addEventListener("resize", misura);
+  addEventListener("touchstart", () => document.body.classList.add("tocco"), { passive: true });
+
+  const avviso = (testo, etichetta, fai) => {
+    $("avviso").hidden = !testo;
+    $("testo").textContent = testo || "";
+    $("azione").hidden = !etichetta;
+    $("azione").textContent = etichetta || "";
+    $("azione").onclick = fai || null;
+  };
+
+  const icona = () => {
+    const c = document.createElement("canvas"), k = document.createElement("canvas");
+    c.width = c.height = 256;
+    const m = new Ascii.Motore(k);
+    m.misura(224, 224, 1, 44);
+    m.disegna(Ascii.fiori.gigli || soggetti[0], 1, 0, 0.02);
+    const x = c.getContext("2d");
+    x.fillStyle = "#000"; x.beginPath(); x.roundRect(8, 8, 240, 240, 54); x.fill(); x.clip();
+    x.drawImage(k, 16, 16);
+    return c.toDataURL("image/png");
+  };
+
+  const scrivania = async () => {
+    const d = await window.claude?.use?.("desktop");
+    if (!d) return;
+    if (!d.window) {
+      // Nel browser o accanto alla chat: si può solo proporre l'installazione.
+      if (await d.install.state() === "available")
+        avviso("Mettilo sulla scrivania:", "Installa come app", async () => {
+          if (await d.install.request() === "installed") avviso("");
+        });
+      return;
+    }
+    document.body.classList.add("app");
+    d.app.dock.setIcon(icona()).catch(console.error);
+    $("nascondi").hidden = false;
+    $("nascondi").onclick = () => d.window.hide().catch(console.error);
+
+    let sopra = ricorda.get("sopra") === "si";
+    const applica = async () => {
+      const r = await d.window.setOptions({
+        frame: false, dragHeight: 0, roundedCorners: true, hasShadow: true, backgroundColor: "#000000",
+        alwaysOnTop: sopra, width: 380, height: 500, minWidth: 220, minHeight: 280,
+      });
+      avviso(r.applied === "next_open" ? "Chiudi e riapri l'app per togliere i bordi." : "");
+      $("sopra").hidden = false;
+      $("sopra").setAttribute("aria-pressed", String(sopra));
+    };
+    const prova = () => applica().catch((e) => {
+      console.error(e);
+      avviso("I bordi restano: il permesso per la finestra è spento.", "Permessi", () => d.permissions.manage().then(prova, console.error));
+    });
+    $("sopra").onclick = () => { sopra = !sopra; ricorda.set("sopra", sopra ? "si" : "no"); prova(); };
+
+    const stato = await d.permissions.state("overlay");
+    if (stato === "granted") prova();
+    else if (stato === "prompt") avviso("Per averlo senza bordi serve un permesso.", "Attiva widget", prova);
+  };
+
+  misura();
+  requestAnimationFrame(passo);
+  Ascii.caricaSoggetti().then((s) => {
+    soggetti = s;
+    if (!s.length) return avviso("Nessuna immagine da mostrare.");
+    $("prossimo").hidden = s.length < 2;
+    mostra(Math.max(0, s.findIndex((v) => v.id === ricorda.get("soggetto"))));
+    return scrivania();
+  }).catch(console.error);
+}
+</script>
+</body>
+</html>
