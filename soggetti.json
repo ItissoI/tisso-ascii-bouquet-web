@@ -1,3 +1,4 @@
 [
-  {"id":"gigli","nome":"Gigli","tipo":"fiore"}
+  {"id":"gigli","nome":"Gigli","tipo":"fiore"},
+  {"id":"campo","nome":"Misti","tipo":"fiore"}
 ]

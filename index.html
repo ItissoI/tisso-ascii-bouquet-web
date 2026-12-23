@@ -2,13 +2,13 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ev5DFeu82jL08qeL7z0pCXk4is+OQlWtsaLkAHwv9TQ='; style-src 'sha256-bjosVAuF2sazFqHi6xkkFBpLfNxQK9u4WL/69Immh2M='; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-WlahwhCgbDitXhyj+wwhWE9GnlESL8zQ6InnBV9ZwgM='; style-src 'sha256-7spBI4HaK/0Un8kTQ53RrvKV82Ku3RjjsjAtEG53OtU='; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Bouquet ASCII</title>
-<meta name="description" content="Un bouquet di gigli fatto di caratteri colorati che cresce, sboccia e ondeggia su sfondo nero.">
+<meta name="description" content="Bouquet di fiori fatti di caratteri colorati che crescono, sbocciano e ondeggiano su sfondo nero.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Bouquet ASCII">
-<meta property="og:description" content="Un bouquet di gigli fatto di caratteri colorati che cresce, sboccia e ondeggia su sfondo nero.">
+<meta property="og:description" content="Bouquet di fiori fatti di caratteri colorati che crescono, sbocciano e ondeggiano su sfondo nero.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://itissoi.github.io/tisso-ascii-bouquet-web/">
 <meta property="og:image" content="https://itissoi.github.io/tisso-ascii-bouquet-web/anteprima.png">
@@ -27,6 +27,15 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #comandi { position: fixed; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 6px;
   opacity: 0; transition: opacity .2s; app-region: no-drag; -webkit-app-region: no-drag; }
 body:hover #comandi, #comandi:focus-within, .tocco #comandi { opacity: 1; }
+.scelta #comandi { visibility: hidden; }
+#scelta { position: fixed; inset: 0; display: grid; align-content: safe center; grid-auto-rows: max-content; gap: 8px; padding: 16px max(16px, calc(50% - 240px)); overflow: auto;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); background: #000d; app-region: no-drag; -webkit-app-region: no-drag; }
+#scelta button { height: auto; padding: 8px 4px; gap: 4px; align-content: center; border-width: 2px; overflow: hidden; }
+#scelta button[aria-pressed="true"] { color: inherit; background: #17181a; border-color: #a5e07a; }
+#scelta canvas { position: static; width: 100%; height: auto; aspect-ratio: 1; }
+#scelta span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+#scelta button[aria-pressed="true"] span { font-weight: 700; }
+#scelta svg { width: 32px; height: 32px; margin: 8px; color: #a5e07a; }
 button { font: inherit; color: inherit; background: #17181aee; border: 1px solid #3a3d3a; border-radius: 10px;
   min-width: 44px; height: 44px; padding: 0 12px; cursor: pointer; display: grid; place-items: center; }
 button:hover { background: #2a2d2a; }
@@ -45,17 +54,19 @@ button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke
 <div id="avviso" hidden><p id="testo" role="status"></p><button id="azione" type="button"></button></div>
 <div id="comandi">
   <button id="rivedi" type="button" title="Rivedi la crescita" aria-label="Rivedi la crescita"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
-  <button id="prossimo" type="button" title="Immagine successiva" aria-label="Immagine successiva" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="scegli" type="button" title="Scegli i fiori" aria-label="Scegli i fiori" aria-expanded="false" aria-controls="scelta" hidden><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
   <button id="sopra" type="button" title="Tieni in primo piano" aria-label="Tieni in primo piano" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg></button>
   <button id="nascondi" type="button" title="Nascondi la finestra" aria-label="Nascondi la finestra" hidden><svg viewBox="0 0 24 24"><path d="M5 18h14"/></svg></button>
 </div>
+<div id="scelta" role="group" aria-label="Scegli i fiori" hidden></div>
 <script src="engine.js"></script>
 <script src="soggetti.js"></script>
 <script>
 {
   const $ = (id) => document.getElementById(id);
   const CRESCITA = 5200;          // ms per sbocciare
-  const PAUSA = 5 * 60 * 1000;    // poi ricresce, o passa all'immagine successiva
+  const PAUSA = 5 * 60 * 1000;    // poi ricresce o, in automatico, passa all'immagine successiva
+  const RIPOSO = 60 * 1000;       // ogni quanto parte il finale, per i fiori che ne hanno uno
   const ricorda = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* senza memoria funziona lo stesso */ } },
@@ -70,6 +81,7 @@ button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke
     forza = true;
   };
   const riparti = () => { inizio = performance.now(); forza = true; };
+  const automatico = () => !soggetti.some((s) => s.id === ricorda.get("scelto"));
   const mostra = (i) => {
     quale = (i + soggetti.length) % soggetti.length;
     ricorda.set("soggetto", soggetti[quale].id);
@@ -88,14 +100,63 @@ button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke
     const eta = ora - inizio;
     // Veloce mentre cresce, più lento quando ondeggia: consuma meno batteria.
     const attesa = eta < CRESCITA ? 30 : 130;
-    if (!forza && ora - ultimo < attesa) return;
-    if (eta > PAUSA) return mostra(quale + 1);
+    let p = Math.max(0, Math.min(1, eta / CRESCITA)), fine = true;
+    if (s.finale && eta > CRESCITA) {
+      // Un giro = riposo, finale (p da 1 a 2), poi si riforma (p da 2 a 3).
+      const giro = (eta - CRESCITA) % (RIPOSO + s.finale + CRESCITA) - RIPOSO;
+      if (giro > 0) { fine = false; p = giro < s.finale ? 1 + giro / s.finale : 2 + (giro - s.finale) / CRESCITA; }
+    }
+    if (!forza && ora - ultimo < (fine ? attesa : 30)) return;
+    if (eta > PAUSA && fine) return mostra(automatico() ? quale + 1 : quale);
     ultimo = ora; forza = false;
-    motore.disegna(s, Math.max(0, Math.min(1, eta / CRESCITA)), ora / 1000);
+    motore.disegna(s, p, ora / 1000);
   };
 
   $("rivedi").onclick = riparti;
-  $("prossimo").onclick = () => mostra(quale + 1);
+
+  // La scelta si vede solo quando la si apre; da sola si richiude dopo mezzo minuto.
+  let chiusura = 0;
+  const chiudi = () => {
+    clearTimeout(chiusura);
+    if ($("scelta").hidden) return;
+    $("scelta").hidden = true;
+    $("scegli").setAttribute("aria-expanded", "false");
+    document.body.classList.remove("scelta");
+    $("scegli").focus({ preventScroll: true });
+    $("scegli").blur();
+  };
+  const casella = (nome, attiva, figura, fai) => {
+    const b = document.createElement("button"), n = document.createElement("span");
+    b.type = "button"; b.title = nome; n.textContent = nome;
+    b.setAttribute("aria-pressed", String(attiva));
+    b.append(figura, n);
+    b.onclick = () => { fai(); chiudi(); };
+    return b;
+  };
+  const apri = () => {
+    const auto = automatico();
+    const caselle = soggetti.map((s, i) => {
+      const c = document.createElement("canvas"), m = new Ascii.Motore(c);
+      m.misura(300, 300, 1, 76);
+      m.disegna(s, 1, 0);
+      return casella(s.nome, !auto && s.id === ricorda.get("scelto"), c, () => { ricorda.set("scelto", s.id); mostra(i); });
+    });
+    const figura = document.createElementNS("http://www.w3.org/2000/svg", "svg"), linea = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    figura.setAttribute("viewBox", "0 0 24 24");
+    linea.setAttribute("d", "M3 7h4l10 10h4M18 14l3 3-3 3M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3");
+    figura.append(linea);
+    caselle.push(casella("Automatico", auto, figura, () => { ricorda.set("scelto", ""); mostra(quale + 1); }));
+    $("scelta").replaceChildren(...caselle);
+    $("scelta").hidden = false;
+    $("scegli").setAttribute("aria-expanded", "true");
+    document.body.classList.add("scelta");
+    $("scelta").querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    clearTimeout(chiusura);
+    chiusura = setTimeout(chiudi, 30000);
+  };
+  $("scegli").onclick = apri;
+  $("scelta").onclick = (e) => { if (e.target === $("scelta")) chiudi(); };
+  addEventListener("keydown", (e) => { if (e.key === "Escape") chiudi(); });
   addEventListener("resize", misura);
   addEventListener("touchstart", () => document.body.classList.add("tocco"), { passive: true });
 
@@ -161,8 +222,8 @@ button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke
   Ascii.caricaSoggetti().then((s) => {
     soggetti = s;
     if (!s.length) return avviso("Nessuna immagine da mostrare.");
-    $("prossimo").hidden = s.length < 2;
-    mostra(Math.max(0, s.findIndex((v) => v.id === ricorda.get("soggetto"))));
+    $("scegli").hidden = s.length < 2;
+    mostra(Math.max(0, s.findIndex((v) => v.id === (automatico() ? ricorda.get("soggetto") : ricorda.get("scelto")))));
     return scrivania();
   }).catch(console.error);
 }

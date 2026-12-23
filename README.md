@@ -1,6 +1,6 @@
 # Bouquet ASCII
 
-Un bouquet di gigli fatto di caratteri colorati che cresce, sboccia e ondeggia su sfondo nero.
+Bouquet di fiori fatti di caratteri colorati che crescono, sbocciano e ondeggiano su sfondo nero.
 
 **Aprilo qui: https://itissoi.github.io/tisso-ascii-bouquet-web/**
 

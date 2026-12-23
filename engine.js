@@ -4,6 +4,11 @@
  *   p = crescita da 0 (niente) a 1 (fiorito), t = secondi, per il movimento leggero.
  * Il motore lo dipinge in piccolo (pochi pixel per carattere), sceglie un carattere
  * per ogni cella in base alla luce e lo colora. Così fiori e foto usano lo stesso codice.
+ *
+ * Un soggetto può avere uno stile suo:
+ *   densita = righe di testo rispetto al normale (0.5 = metà, lettere grandi il doppio)
+ *   scala = caratteri dal più leggero al più pieno, corpo = grandezza delle lettere nella riga
+ *   alone = quanto splende il colore dietro le lettere, da 0 a 1
  */
 (function (g) {
   const SCALA = " .,:-~=+czxosaeam"; // lettere basse: ogni riga resta un tratto, con il nero in mezzo
@@ -23,11 +28,13 @@
       this.cctx = this.campione.getContext("2d", { willReadFrequently: true });
       this.colori = document.createElement("canvas");
       this.kctx = this.colori.getContext("2d");
+      this.densita = 1;
     }
 
     /** w, h in pixel CSS; righe facoltativo: quante righe di testo. */
     misura(w, h, dpr, righe) {
-      this.righe = Math.round(righe || Math.max(80, Math.min(190, h / 3.6)));
+      this.misure = [w, h, dpr, righe];
+      this.righe = Math.round((righe || Math.max(80, Math.min(190, h / 3.6))) * this.densita);
       this.ch = (h * dpr) / this.righe;
       this.colonne = Math.max(1, Math.floor((w * dpr) / (this.ch * FORMA)));
       this.cw = (w * dpr) / this.colonne;
@@ -53,6 +60,8 @@
     }
 
     disegna(soggetto, p, t, margine = 0.04) {
+      const densita = soggetto.densita || 1, scala = soggetto.scala || SCALA;
+      if (densita !== this.densita) { this.densita = densita; this.misura(...this.misure); }
       const { colonne: C, righe: R, cctx: s } = this;
       const W = this.canvas.width, H = this.canvas.height;
       const v = soggetto.vista; // [x, y, larghezza, altezza]
@@ -83,14 +92,22 @@
           const copertura = Math.min(1, a / (255 * SS * SS));
           const luce = (Math.max(r, gg, b) * 0.55 + (r * 0.3 + gg * 0.59 + b * 0.11) * 0.45) / 255;
           let n = Math.pow(luce, 0.8) * (0.45 + 0.55 * copertura) + (rumore(x, y) - 0.5) * 0.16;
-          n = Math.max(1, Math.min(SCALA.length - 1, Math.round(n * SCALA.length)));
-          riga += SCALA[n];
+          n = Math.max(1, Math.min(scala.length - 1, Math.round(n * scala.length)));
+          riga += scala[n];
           // Le lettere coprono solo parte della cella: si compensa con più luce e saturazione.
           const med = (r + gg + b) / 3, viva = (v) => Math.max(0, med + (v - med) * 1.18) * 1.5 + 14;
           const vr = viva(r), vg = viva(gg), vb = viva(b), tetto = Math.min(1, 255 / Math.max(vr, vg, vb)); // schiarisce senza cambiare tinta
           o[z] = vr * tetto; o[z + 1] = vg * tetto; o[z + 2] = vb * tetto; o[z + 3] = 255;
         }
         testo.push(riga);
+      }
+
+      if (soggetto.alone) {
+        // Il colore rimpicciolito e poi ingrandito diventa una sfocatura che costa pochissimo.
+        const a = (this.velo ??= document.createElement("canvas"));
+        a.width = Math.ceil(C / 4); a.height = Math.ceil(R / 2);
+        this.kctx.putImageData(this.pixel, 0, 0);
+        a.getContext("2d").drawImage(this.colori, 0, 0, a.width, a.height);
       }
 
       // Puntini luminosi: entrano alla fine e solo dove è rimasto vuoto.
@@ -106,7 +123,7 @@
 
       // Prima tutte le righe in bianco, poi il colore attraverso le lettere.
       this.kctx.putImageData(this.pixel, 0, 0);
-      const c = this.ctx, corpo = this.ch * 1.36;
+      const c = this.ctx, corpo = this.ch * (soggetto.corpo || 1.36);
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = "source-over";
       c.clearRect(0, 0, W, H);
@@ -122,6 +139,14 @@
       c.globalCompositeOperation = "source-in";
       c.imageSmoothingEnabled = false;
       c.drawImage(this.colori, 0, 0, W, H);
+      if (soggetto.alone) {
+        c.globalCompositeOperation = "destination-over";
+        c.globalAlpha = soggetto.alone;
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = "high";
+        c.drawImage(this.velo, 0, 0, W, H);
+        c.globalAlpha = 1;
+      }
       c.globalCompositeOperation = "source-over";
     }
   }
