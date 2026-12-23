@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7zStfBJsjCLMpkmMMtxxXyRqkoDwfVJRkDe+CL2nEtY='; style-src 'sha256-bjosVAuF2sazFqHi6xkkFBpLfNxQK9u4WL/69Immh2M='; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ev5DFeu82jL08qeL7z0pCXk4is+OQlWtsaLkAHwv9TQ='; style-src 'sha256-bjosVAuF2sazFqHi6xkkFBpLfNxQK9u4WL/69Immh2M='; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Bouquet ASCII</title>
 <meta name="description" content="Un bouquet di gigli fatto di caratteri colorati che cresce, sboccia e ondeggia su sfondo nero.">
@@ -87,7 +87,7 @@ button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke
     }
     const eta = ora - inizio;
     // Veloce mentre cresce, più lento quando ondeggia: consuma meno batteria.
-    const attesa = eta < CRESCITA ? 30 : 80;
+    const attesa = eta < CRESCITA ? 30 : 130;
     if (!forza && ora - ultimo < attesa) return;
     if (eta > PAUSA) return mostra(quale + 1);
     ultimo = ora; forza = false;
@@ -111,7 +111,7 @@ button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke
     const c = document.createElement("canvas"), k = document.createElement("canvas");
     c.width = c.height = 256;
     const m = new Ascii.Motore(k);
-    m.misura(224, 224, 1, 44);
+    m.misura(224, 224, 1, 112);
     m.disegna(Ascii.fiori.gigli || soggetti[0], 1, 0, 0.02);
     const x = c.getContext("2d");
     x.fillStyle = "#000"; x.beginPath(); x.roundRect(8, 8, 240, 240, 54); x.fill(); x.clip();

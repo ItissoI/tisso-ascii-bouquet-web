@@ -6,7 +6,7 @@
  * per ogni cella in base alla luce e lo colora. Così fiori e foto usano lo stesso codice.
  */
 (function (g) {
-  const SCALA = " .,:;-=+*coxe#%@";
+  const SCALA = " .,:-~=+czxosaeam"; // lettere basse: ogni riga resta un tratto, con il nero in mezzo
   const SS = 2; // campioni per lato in ogni cella
   const FORMA = 0.56; // larghezza / altezza di una cella
 
@@ -27,7 +27,7 @@
 
     /** w, h in pixel CSS; righe facoltativo: quante righe di testo. */
     misura(w, h, dpr, righe) {
-      this.righe = Math.round(righe || Math.max(56, Math.min(136, h / 4.5)));
+      this.righe = Math.round(righe || Math.max(80, Math.min(190, h / 3.6)));
       this.ch = (h * dpr) / this.righe;
       this.colonne = Math.max(1, Math.floor((w * dpr) / (this.ch * FORMA)));
       this.cw = (w * dpr) / this.colonne;
@@ -86,8 +86,9 @@
           n = Math.max(1, Math.min(SCALA.length - 1, Math.round(n * SCALA.length)));
           riga += SCALA[n];
           // Le lettere coprono solo parte della cella: si compensa con più luce e saturazione.
-          const med = (r + gg + b) / 3, viva = (v) => (med + (v - med) * 1.18) * 1.34 + 14;
-          o[z] = viva(r); o[z + 1] = viva(gg); o[z + 2] = viva(b); o[z + 3] = 255;
+          const med = (r + gg + b) / 3, viva = (v) => Math.max(0, med + (v - med) * 1.18) * 1.5 + 14;
+          const vr = viva(r), vg = viva(gg), vb = viva(b), tetto = Math.min(1, 255 / Math.max(vr, vg, vb)); // schiarisce senza cambiare tinta
+          o[z] = vr * tetto; o[z + 1] = vg * tetto; o[z + 2] = vb * tetto; o[z + 3] = 255;
         }
         testo.push(riga);
       }
@@ -105,7 +106,7 @@
 
       // Prima tutte le righe in bianco, poi il colore attraverso le lettere.
       this.kctx.putImageData(this.pixel, 0, 0);
-      const c = this.ctx, corpo = this.ch * 1.12;
+      const c = this.ctx, corpo = this.ch * 1.36;
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = "source-over";
       c.clearRect(0, 0, W, H);
