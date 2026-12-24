@@ -2,6 +2,8 @@
 
 Bouquet di fiori fatti di caratteri colorati che crescono, sbocciano e ondeggiano su sfondo nero.
 
+![Bouquet di gigli in caratteri ASCII colorati su sfondo nero](anteprima.png)
+
 **Aprilo qui: https://itissoi.github.io/tisso-ascii-bouquet-web/**
 
 ## Tenerlo come app
