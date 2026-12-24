@@ -173,6 +173,7 @@
     c.stroke();
   }
 
+  const NERO = intero([1, 1, 1], 1), STACCO = 0.9; // il filo di nero che separa un petalo da ciò che ha dietro
   const PASSI = 11, FASCE = [-1, -0.82, -0.45, -0.055, 0.055, 0.45, 0.82, 1];
   const LARGO = Array.from({ length: PASSI + 1 }, (_, i) => {
     const u = i / PASSI;
@@ -182,7 +183,7 @@
   /** f = fiore, n = grandezza da 0 a 1, o = apertura da 0 a 1, verde = quanto è acerbo. */
   function giglio(f, n, o, verde, t) {
     if (n <= 0.02) return;
-    const tinta = TINTE[f.tinta], pezzi = [];
+    const tinta = TINTE[f.tinta], petali = [], stami = [];
     const L = f.r * n * mix(0.98, 1, o);
     const cx = f.x + Math.sin(t * 0.7 + f.y) * 0.35, cy = f.y + Math.cos(t * 0.6 + f.x) * 0.25;
     // Base di vettori: A guarda fuori dal fiore, U e V sono il piano dei petali.
@@ -196,7 +197,7 @@
       const dentro = i % 2, th = f.petali ? (f.petali[i][0] * T) / 360 : f.giro + (i / 6) * T + (rumore(i, f.x) - 0.5) * 0.34;
       const co = Math.cos(th), se = Math.sin(th);
       const e = [0, 1, 2].map((j) => co * U[j] + se * V[j]), g = [0, 1, 2].map((j) => -se * U[j] + co * V[j]);
-      const lung = L * (f.petali ? f.petali[i][1] : 0.96 + rumore(i, f.y) * 0.18), w = L * mix(0.3, (dentro ? 0.262 : 0.215) * (0.94 + rumore(i, f.r) * 0.14), o);
+      const lung = L * (f.petali ? f.petali[i][1] : 0.96 + rumore(i, f.y) * 0.18), w = L * mix(0.3, (dentro ? 0.235 : 0.2) * (0.94 + rumore(i, f.r) * 0.14), o);
       const arco = 1.42 + rumore(f.x, i) * 0.42;
       const piega = mix(0.4, -0.16, o);
       let rad = 0, alt = 0;
@@ -214,6 +215,14 @@
           return [e[0] * r + A[0] * q + g[0] * lato, e[1] * r + A[1] * q + g[1] * lato, e[2] * r + A[2] * q + g[2] * lato];
         }));
       }
+      // Contorno: gli stessi bordi del petalo, spostati in fuori.
+      const pezzi = [], stacco = STACCO * n * mix(0.5, 1, o), orlo = griglia.map((r, s) => {
+        const mezzo = (q) => { const z = griglia[Math.max(0, Math.min(PASSI, q))]; return [(z[3][0] + z[4][0]) / 2, (z[3][1] + z[4][1]) / 2]; };
+        const p = mezzo(s - 1), d = mezzo(s + 1), dx = d[0] - p[0], dy = d[1] - p[1], l = Math.hypot(dx, dy) || 1, a = r[0], b = r[FASCE.length - 1];
+        const verso = (b[0] - a[0]) * -dy + (b[1] - a[1]) * dx < 0 ? -1 : 1, x = (-dy / l) * stacco * verso, y = (dx / l) * stacco * verso, e = s === PASSI ? stacco / l : 0;
+        return [a[0] - x + dx * e, a[1] - y + dy * e, b[0] + x + dx * e, b[1] + y + dy * e];
+      });
+      let fondo = 0;
       for (let s = 0; s < PASSI; s++)
         for (let k = 0; k < FASCE.length - 1; k++) {
           const a = griglia[s][k], b = griglia[s][k + 1], d = griglia[s + 1][k + 1], h = griglia[s + 1][k];
@@ -230,15 +239,17 @@
           let luce = 0.3 + 1.12 * Math.max(0, nx * LUCE[0] + ny * LUCE[1] + nz * LUCE[2]);
           luce *= mix(0.68, 1, Math.max(o, u * u));
           if (v < 0.05 && u > 0.12 && u < 0.8) luce *= 0.6; // venatura
-          pezzi.push([(a[2] + b[2] + d[2] + h[2]) / 4 + dentro * 0.02 * L, intero(col, luce), a, b, d, h]);
+          fondo += a[2] + d[2];
+          pezzi.push([a[2] + b[2] + d[2] + h[2], intero(col, luce), a, b, d, h]);
         }
       // Puntini scuri verso il cuore.
       if (o > 0.45)
         for (let j = 0; j < 6; j++) {
           const s = 1 + Math.floor(rumore(i * 9 + j, f.x) * PASSI * 0.45), k = 1 + Math.floor(rumore(j, i + f.y) * (FASCE.length - 2));
           const a = griglia[s][k];
-          pezzi.push([a[2] + 0.06 * L, intero(tinta[0], 0.55), a]);
+          pezzi.push([4 * a[2] + 0.24 * L, intero(tinta[0], 0.55), a]);
         }
+      petali.push({ fondo: fondo / (2 * PASSI * (FASCE.length - 1)) + dentro * 0.12 * L, pezzi: pezzi.sort((a, b) => a[0] - b[0]), orlo });
     }
 
     // Stami: filo chiaro e antera arancio, un trattino orizzontale come nel testo.
@@ -251,18 +262,26 @@
           const u = (s / 7) * st, ra = L * 0.4 * Math.pow(u, 1.25), al = L * 0.62 * u;
           punti.push([0, 1, 2].map((j) => (co * U[j] + se * V[j]) * ra + A[j] * al));
         }
-        punti.forEach((a, s) => { if (s < 6 && s % 2) pezzi.push([a[2] + 0.3 * L, intero(FILO, 0.95), a, 0.12]); });
-        pezzi.push([punti[6][2] + 0.4 * L, intero(ANTERA, 1), punti[6], 1]);
+        punti.forEach((a, s) => { if (s < 6 && s % 2) stami.push([0, intero(FILO, 0.95), a, 0.12]); });
+        stami.push([0, intero(ANTERA, 1), punti[6], 1]);
       }
 
-    pezzi.sort((a, b) => a[0] - b[0]);
-    for (const [, colore, a, b, d, h] of pezzi) {
+    petali.sort((a, b) => a.fondo - b.fondo);
+    // Aperto: un petalo alla volta, ognuno con il suo contorno. Da chiuso i petali si incrociano: contorni sotto, poi i riquadri dal fondo.
+    const strati = o > 0.75 ? petali : [...petali.map((p) => ({ pezzi: [], orlo: p.orlo })), { pezzi: petali.flatMap((p) => p.pezzi).sort((a, b) => a[0] - b[0]), orlo: [] }];
+    for (const { pezzi, orlo } of [...strati, { pezzi: stami, orlo: [] }]) {
+      for (let s = 1; s < orlo.length; s++) {
+        const a = orlo[s - 1], b = orlo[s];
+        riempi([cx + a[0], cy + a[1], cx + a[2], cy + a[3], cx + b[2], cy + b[3], cx + b[0], cy + b[1]], NERO);
+      }
+      for (const [, colore, a, b, d, h] of pezzi) {
       if (d) { // un riquadro di petalo
         riempi([cx + a[0], cy + a[1], cx + b[0], cy + b[1], cx + d[0], cy + d[1], cx + h[0], cy + h[1]], colore);
         continue;
       }
       const antera = b === 1, m = antera ? 0.85 : b || 0.15, q = antera ? 0.3 : m, x = cx + a[0], y = cy + a[1];
       riempi([x - m, y - q, x + m, y - q, x + m, y + q, x - m, y + q], colore);
+      }
     }
   }
 
@@ -270,6 +289,10 @@
     id: "gigli",
     nome: "Gigli",
     vista: [0, 0, 94, 131],
+    righe: 63, // lettere grandi e alone, come i fiori misti
+    scala: " .,,::;;--~~==++**xxoO0#%@",
+    corpo: 1.04,
+    alone: 0.27,
     dipingi(c, p, t) {
       c.lineJoin = c.lineCap = "round";
       const vento = Math.sin(t * 0.5) * 0.5;

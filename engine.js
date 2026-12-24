@@ -7,6 +7,8 @@
  *
  * Un soggetto può avere uno stile suo:
  *   densita = righe di testo rispetto al normale (0.5 = metà, lettere grandi il doppio)
+ *   righe = in alternativa, quante righe è alto il soggetto: le lettere restano uguali
+ *           rispetto al disegno in ogni formato
  *   scala = caratteri dal più leggero al più pieno, corpo = grandezza delle lettere nella riga
  *   alone = quanto splende il colore dietro le lettere, da 0 a 1
  */
@@ -29,12 +31,13 @@
       this.colori = document.createElement("canvas");
       this.kctx = this.colori.getContext("2d");
       this.densita = 1;
+      this.fisse = 0; // righe volute dal soggetto, 0 = le decide la misura
     }
 
     /** w, h in pixel CSS; righe facoltativo: quante righe di testo. */
     misura(w, h, dpr, righe) {
       this.misure = [w, h, dpr, righe];
-      this.righe = Math.round((righe || Math.max(80, Math.min(190, h / 3.6))) * this.densita);
+      this.righe = this.fisse || Math.round((righe || Math.max(80, Math.min(190, h / 3.6))) * this.densita);
       this.ch = (h * dpr) / this.righe;
       this.colonne = Math.max(1, Math.floor((w * dpr) / (this.ch * FORMA)));
       this.cw = (w * dpr) / this.colonne;
@@ -61,12 +64,13 @@
 
     disegna(soggetto, p, t, margine = 0.04) {
       const densita = soggetto.densita || 1, scala = soggetto.scala || SCALA;
-      if (densita !== this.densita) { this.densita = densita; this.misura(...this.misure); }
-      const { colonne: C, righe: R, cctx: s } = this;
       const W = this.canvas.width, H = this.canvas.height;
       const v = soggetto.vista; // [x, y, larghezza, altezza]
       const m = Math.min(W, H) * margine;
       const k = Math.min((W - 2 * m) / v[2], (H - 2 * m) / v[3]);
+      const fisse = soggetto.righe ? Math.round((soggetto.righe * H) / (v[3] * k)) : 0;
+      if (densita !== this.densita || fisse !== this.fisse) { this.densita = densita; this.fisse = fisse; this.misura(...this.misure); }
+      const { colonne: C, righe: R, cctx: s } = this;
       const ox = (W - v[2] * k) / 2 - v[0] * k;
       const oy = H - m - (v[1] + v[3]) * k - ((H - 2 * m - v[3] * k) / 2) * (soggetto.centra ? 1 : 0.5);
       s.setTransform(1, 0, 0, 1, 0, 0);
